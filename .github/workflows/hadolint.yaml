@@ -25,7 +25,7 @@ jobs:
 
       - name: Save output for PR summary
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ci-hadolint
           path: hadolint.txt
