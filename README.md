@@ -13,79 +13,36 @@ BC Ferry Data Platform is a full-stack app (its web UI is called Coastline) that
 | CI/CD | GitHub Actions, Release Please, Dependabot | GitHub |
 | AI automation | Claude Code GitHub Action | GitHub |
 
-## Architecture
+## CI/CD pipeline
 
 ```mermaid
 flowchart LR
-    upstream["BC Ferries API"]
-    cron["cron-job.org"]
-    api["FastAPI on Render"]
-    db[("Neon Postgres")]
-    site["Static site on Render"]
-    browser["Browser"]
-
-    cron -->|"POST /ferries/refresh every 10 min"| api
-    api -->|"fetch capacity feed"| upstream
-    api --> db
-    browser --> site
-    browser -->|"GET /ferries/ and /ferries/history"| api
+    pr["Pull request"] --> ci["CI checks"]
+    pr --> review["Claude Code Review"]
+    ci -->|"fails"| fix["Claude CI fix"]
+    fix -->|"re-runs"| ci
+    ci --> merge["Merge to main"]
+    merge --> release["Release Please"]
+    merge --> deploy["Render deploy"]
 ```
 
-## CI/CD pipeline
+**Pull requests**
 
-Everything below lives in this repository. Pull requests go through CI and an AI review; merging to `main` cuts releases and deploys.
+- `CI.yaml` runs Pytest, Pylint, ESLint and Hadolint in parallel as reusable workflows. A single **CI result** check is required on `main`.
+- `CI-comment.yaml` posts each check's output as a PR comment (via `workflow_run`, so it never runs PR code).
+- `claude-code-review.yml` has Claude review each PR. `claude.yml` responds to `@claude` mentions.
+- `claude-ci-fix.yml` runs when a check fails: Claude fixes the cause and pushes one `[claude-ci-fix]` commit, which re-runs CI. It runs with a restricted tool allow-list and is guarded against looping.
 
-```mermaid
-flowchart TD
-    pr["Pull request opened or updated"]
-    ci["CI: Pytest, Pylint, ESLint, Hadolint in parallel"]
-    result["CI result (required check)"]
-    fix["Claude CI fix pushes a fix commit"]
-    review["Claude Code Review"]
-    comment["PR comment with check results"]
-    merge["Merge to main"]
-    release["Release Please opens a release PR"]
-    deploy["Render auto-deploys frontend and backend"]
+**On merge to `main`**
 
-    pr --> ci
-    pr --> review
-    ci --> result
-    ci --> comment
-    ci -->|"a check fails"| fix
-    fix -->|"CI re-runs"| ci
-    result --> merge
-    merge --> release
-    merge --> deploy
-```
+- `release-please.yml` uses Conventional Commits to version the backend and update `backend/CHANGELOG.md`.
+- Render auto-deploys the frontend and the backend. The backend image comes from a multi-stage `Dockerfile` with pinned versions and a non-root user.
 
-### On every pull request
+**Upkeep and security**
 
-- **CI.** `CI.yaml` calls four reusable workflows in parallel: `Pytest.yaml` (SQLite in memory, with coverage), `Pylint.yaml`, `ESlint.yaml` and `hadolint.yaml` (lints the `Dockerfile`). Each uploads its output as an artifact. An aggregate **CI result** job fails unless all four succeeded, so the branch ruleset on `main` requires only that one check.
-- **Result comments.** `CI-comment.yaml` runs on `workflow_run` after CI, downloads the artifacts and comments a truncated excerpt per check. Because `workflow_run` runs in the base repository's context and never checks out or executes pull request code, it can safely hold the write permission needed to comment.
-- **Claude Code Review.** `claude-code-review.yml` has Claude review each pull request and leave inline comments. It skips Dependabot pull requests and allows the `bc-ferry-automation` bot.
-- **Claude CI fix.** An AI job that tries to repair failing checks:
-  - **Trigger.** A check fails on a same-repo, non-Dependabot pull request, and `CI.yaml` calls `claude-ci-fix.yml`.
-  - **What it does.** Claude reads the uploaded check outputs, fixes the root cause, re-runs the failing check locally and pushes one commit marked `[claude-ci-fix]` with a GitHub App token, so CI re-runs. It only comments, without pushing, when the failure looks flaky, external or needs a decision.
-  - **Guards.** The job skips if the branch has moved past the failed commit or the head commit is already a `[claude-ci-fix]` commit, so it doesn't loop. Claude gets a restricted tool allow-list (file edits, a few `git` commands, and the exact check commands) and is instructed not to edit `.github/workflows/`.
-- **On demand.** `claude.yml` runs Claude Code when `@claude` is mentioned in an issue or pull request comment, review or new issue.
-- **Pull request template.** `.github/pull_request_template.md` lists the Conventional Commit prefixes that drive versioning.
-
-### On merge to `main`
-
-- **Releases.** `release-please.yml` runs Release Please with a GitHub App token (so its pull requests trigger CI), driven by [Conventional Commits](https://www.conventionalcommits.org/). It versions the backend package (currently 2.6.1) and writes `backend/CHANGELOG.md`. It requests squash auto-merge on the release PR it opens; the merge waits for the required checks.
-- **Deploys.** Render deploys the frontend and backend from `main`. The backend is built from the `Dockerfile`: multi-stage (a build stage with a `uv sync --locked` install, then a slim runtime stage), a pinned base image (`python:3.15.2-slim-trixie`) and uv (`0.12.15`), and a non-root user (uid 10001).
-
-### Dependency upkeep
-
-Dependabot (`.github/dependabot.yml`) checks Docker and GitHub Actions weekly, and uv (backend) and npm (frontend) daily. `Dependabot-auto.yaml` requests squash auto-merge on its pull requests; with **CI result** required, they merge only once CI passes.
-
-### Security
-
-GitHub code scanning (CodeQL default setup) analyses the Python, TypeScript and Actions code weekly, and Dependabot security updates are enabled. Secrets live in GitHub Actions secrets and Render environment variables, not in the code. `POST /ferries/refresh` requires an `X-Refresh-Token` header and rejects every request if the backend has no token configured.
-
-### Operations
-
-cron-job.org calls the refresh endpoint every 10 minutes. `refresh-ferries.yaml` is a manual (`workflow_dispatch`) fallback that calls the same endpoint with the same header and prevents overlapping runs. `neon.ts` gives new non-default Neon branches a 7-day TTL so they clean themselves up; the default branch is left alone.
+- Dependabot updates Docker, Actions, uv and npm dependencies; `Dependabot-auto.yaml` auto-merges them once CI passes.
+- CodeQL code scanning runs weekly. Secrets are kept in GitHub and Render, and the refresh endpoint requires a token.
+- `refresh-ferries.yaml` is a manual fallback for the data refresh, and `neon.ts` expires temporary database branches after 7 days.
 
 ## How it works
 
