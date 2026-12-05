@@ -1,6 +1,10 @@
 # BC Ferry Data Platform
 
-BC Ferry Data Platform is a full-stack app (its web UI is called Coastline) that shows live BC Ferries sailings and, from the history it stores, how often sailings fill up or get cancelled. It is live at <https://bc-ferry-data-platform-frontend.onrender.com>. The repository is set up with an automated pipeline on GitHub Actions that tests, reviews, releases, updates and deploys it.
+BC Ferry Data Platform is a full-stack app (its web UI is called Coastline) for checking BC Ferries sailings. It is live at <https://bc-ferry-data-platform-frontend.onrender.com>.
+
+- **Backend:** a Python FastAPI service pulls the BC Ferries capacity feed every 10 minutes and stores each sailing in a Neon serverless Postgres database, using SQLAlchemy for data access and Alembic for schema migrations. It runs in a Docker container on Render.
+- **Frontend:** a React and TypeScript app built with Vite, hosted as a Render static site. It shows today's sailings with live car fill, plus a calendar and summary of past sailings: which days and times fill up, and how often sailings are cancelled.
+- **Pipeline:** GitHub Actions tests, reviews, releases, updates and deploys the repository automatically.
 
 ## Stack
 
