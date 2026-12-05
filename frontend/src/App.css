@@ -517,11 +517,6 @@ button:focus-visible,
   background: var(--channel);
 }
 
-.is-past.is-full .capacity-label {
-  font-weight: 400;
-  color: var(--ink-soft);
-}
-
 .is-cancelled .sailing-time {
   text-decoration: line-through;
 }
@@ -850,18 +845,6 @@ div.message p {
     right: 0;
     width: auto;
   }
-}
-
-.scroll-list {
-  max-height: 360px;
-  overflow-y: auto;
-}
-
-.scroll-list thead th {
-  position: sticky;
-  top: 0;
-  background: var(--paper);
-  z-index: 1;
 }
 
 .sr-only {
