@@ -436,8 +436,7 @@ button:focus-visible,
 .summary-stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; padding: 12px 16px; }
 .summary-stats div + div { border-left: 1px solid var(--water); }
 .summary-stats dd { margin: 0; font-size: 22px; }
-/* column-reverse would put the detail span above the value; move it to the bottom */
-.summary-stats span { order: -1; }
+.summary-stats dd .sailing-detail { display: block; font-size: 13px; font-weight: 400; }
 
 .sailing-vessel {
   font-family: var(--chart-serif);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { apiBaseUrl, shownFill } from './api'
 import { SailingRow, formatServiceDate, type Sailing } from './SailingRow'
 
@@ -158,6 +158,7 @@ function RangePicker({ from, to, earliest, latest, wrapRef, onPick, onClose }: {
 }) {
   const [month, setMonth] = useState(to.slice(0, 7))
   const [start, setStart] = useState('')
+  const endRef = useRef<HTMLButtonElement>(null)
   const [a, b] = start ? [start, start] : [from, to]
   const first = earliest.slice(0, 7)
   const last = latest.slice(0, 7)
@@ -165,8 +166,18 @@ function RangePicker({ from, to, earliest, latest, wrapRef, onPick, onClose }: {
   const [year, monthNumber] = month.split('-').map(Number)
   const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
 
+  // Escape and Cancel hand focus back to the toggle; outside clicks keep their focus.
+  const close = useCallback(() => {
+    onClose()
+    wrapRef.current?.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')?.focus()
+  }, [onClose, wrapRef])
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    (endRef.current ?? wrapRef.current?.querySelector<HTMLButtonElement>('.range-day:not(:disabled)'))?.focus()
+  }, [wrapRef])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
     const onDown = (e: MouseEvent) => {
       if (!wrapRef.current?.contains(e.target as Node)) onClose()
     }
@@ -176,7 +187,7 @@ function RangePicker({ from, to, earliest, latest, wrapRef, onPick, onClose }: {
       document.removeEventListener('keydown', onKey)
       document.removeEventListener('mousedown', onDown)
     }
-  }, [onClose, wrapRef])
+  }, [close, onClose, wrapRef])
 
   const pick = (date: string) => {
     if (!start) return setStart(date)
@@ -199,7 +210,7 @@ function RangePicker({ from, to, earliest, latest, wrapRef, onPick, onClose }: {
           const date = `${month}-${pad(i + 1)}`
           const edge = date === a || date === b
           return (
-            <button key={date} type="button" disabled={date < earliest || date > latest}
+            <button key={date} ref={date === to ? endRef : undefined} type="button" disabled={date < earliest || date > latest}
               aria-label={formatDay(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
               className={`range-day${edge ? ' is-edge' : date > a && date < b ? ' in-range' : ''}`}
               onClick={() => pick(date)}>{i + 1}</button>
@@ -208,7 +219,7 @@ function RangePicker({ from, to, earliest, latest, wrapRef, onPick, onClose }: {
       </span>
       <span className="range-foot">
         <span className="range-hint">{start ? 'Pick an end date' : 'Pick a start date'}</span>
-        <button className="text-button" type="button" onClick={onClose}>Cancel</button>
+        <button className="text-button" type="button" onClick={close}>Cancel</button>
       </span>
     </span>
   )
@@ -278,10 +289,10 @@ function Summary({ sailings }: { sailings: Sailing[] }) {
             </div>
             <div>
               <dt className="sailing-detail">Sold out</dt>
-              <dd className="sailing-time">{full}</dd>
-              {list.length > 0 && (
+              <dd className="sailing-time">
+                {full}
                 <span className="sailing-detail">{Math.round((100 * full) / list.length)}% of sailings</span>
-              )}
+              </dd>
             </div>
             <div>
               <dt className="sailing-detail">Cancelled</dt>

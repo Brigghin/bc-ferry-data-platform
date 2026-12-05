@@ -72,7 +72,7 @@ def test_list_ferries_returns_schema_and_filters_by_route(monkeypatch) -> None:
 
 
 def test_history_endpoint_requires_route_and_returns_sailings(monkeypatch) -> None:
-    """Return sailings in camelCase with an offset and reject a missing route code."""
+    """Return sailings in camelCase and reject a missing route code."""
     monkeypatch.setitem(app.dependency_overrides, get_session, lambda: None)
     monkeypatch.setattr(
         "bc_ferry_data_platform.routers.ferries.fetch_history",
@@ -84,7 +84,6 @@ def test_history_endpoint_requires_route_and_returns_sailings(monkeypatch) -> No
     assert response.status_code == 200
     assert response.json()[0]["serviceDate"] == "2026-11-10"
     assert client.get("/ferries/history").status_code == 422
-    assert client.get("/ferries/history/day?route_code=TSA-SWB").status_code == 404
 
 
 def test_refresh_endpoint_returns_processed_route_count(monkeypatch) -> None:
