@@ -357,6 +357,7 @@ button:focus-visible,
   font-weight: 600;
   text-align: left;
   color: var(--ink-soft);
+  white-space: nowrap;
   border-bottom: 1px solid var(--shoal);
 }
 
@@ -399,6 +400,8 @@ button:focus-visible,
   table-layout: fixed;
 }
 
+/* fixed-width columns: let headers like "Day and time" wrap rather than overflow */
+.extremes-table thead th,
 .extremes-table .sailing-time,
 .extremes-table .sailing-detail {
   white-space: normal;
