@@ -15,6 +15,7 @@ from bc_ferry_data_platform.models.sailing import Sailing as SailingModel
 from bc_ferry_data_platform.services.ferries import (
     BASE_URL,
     fetch_api_ferries,
+    fetch_history,
     fetch_storage_ferries,
     format_duration,
     parse_bc_time,
@@ -253,6 +254,57 @@ def test_upload_rolls_back_if_sailing_key_is_missing(monkeypatch) -> None:
                 upload_ferries(session)
             assert session.query(RouteModel).count() == 0
             assert session.query(SailingModel).count() == 0
+    finally:
+        Base.metadata.drop_all(engine)
+        engine.dispose()
+
+
+def test_fetch_history_returns_past_sailings_in_order() -> None:
+    """Skip today, normalize the route, order by date then time, serialize with an offset."""
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    today = datetime.now(BC_TIMEZONE).date()
+    past = today - timedelta(days=2)
+
+    def sailing(day: date, hour: int) -> SailingModel:
+        return SailingModel(
+            routeCode="TSASWB",
+            serviceDate=day,
+            scheduledTime=datetime(day.year, day.month, day.day, hour, tzinfo=BC_TIMEZONE),
+            capacityKnown=True,
+            carCapacityKnown=True,
+            oversizeCapacityKnown=True,
+            fill=0,
+            carFill=50,
+            oversizeFill=0,
+            vesselName=f"V{hour}",
+            status="departed",
+        )
+
+    try:
+        with Session(engine) as session:
+            session.add(
+                RouteModel(
+                    routeCode="TSASWB",
+                    fromTerminalCode="TSA",
+                    toTerminalCode="SWB",
+                    sailingDuration="1h 35m",
+                )
+            )
+            session.add_all([
+                sailing(past, 15),
+                sailing(past, 8),
+                sailing(past - timedelta(days=1), 9),
+                sailing(today, 8),
+            ])
+            session.commit()
+
+            result = fetch_history(session, "tsa-swb")
+
+            assert [s.vesselName for s in result] == ["V9", "V8", "V15"]
+            # SQLite returns naive datetimes; the schema must still emit an offset
+            assert result[0].model_dump(mode="json")["scheduledTime"].endswith(("+00:00", "Z"))
+            assert not fetch_history(session, "NOPE")
     finally:
         Base.metadata.drop_all(engine)
         engine.dispose()

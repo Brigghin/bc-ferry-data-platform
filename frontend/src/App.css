@@ -379,8 +379,33 @@ button:focus-visible,
   text-align: right;
 }
 
-.sailing-row + .sailing-row td {
+.sailing-row + .sailing-row td,
+.sailing-row + .sailing-row th {
   border-top: 1px solid var(--water);
+}
+
+.sailing-table .extreme-label {
+  padding: 14px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--ink-soft);
+  border-bottom: none;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.extremes-table {
+  table-layout: fixed;
+}
+
+.extremes-table .sailing-time,
+.extremes-table .sailing-detail {
+  white-space: normal;
+}
+
+.extremes-table .extreme-label {
+  width: 84px;
 }
 
 .sailing-row.is-full {
@@ -406,6 +431,12 @@ button:focus-visible,
   font-size: 16px;
   white-space: nowrap;
 }
+
+.summary-stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; }
+.summary-stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; padding: 12px 16px; }
+.summary-stats div + div { border-left: 1px solid var(--water); }
+.summary-stats dd { margin: 0; font-size: 22px; }
+.summary-stats dd .sailing-detail { display: block; font-size: 13px; font-weight: 400; }
 
 .sailing-vessel {
   font-family: var(--chart-serif);
@@ -479,6 +510,16 @@ button:focus-visible,
 .is-arrived .capacity-meter span,
 .is-cancelled .capacity-meter span {
   background: var(--muted-meter);
+}
+
+/* Past sailings in the calendar day panel: one teal meter colour regardless of level */
+.is-past .capacity-meter span {
+  background: var(--channel);
+}
+
+.is-past.is-full .capacity-label {
+  font-weight: 400;
+  color: var(--ink-soft);
 }
 
 .is-cancelled .sailing-time {
@@ -572,6 +613,15 @@ div.message p {
     font-size: 16px;
   }
 
+  .sailing-table .extreme-label {
+    padding-left: 12px;
+    padding-right: 5px;
+  }
+
+  .extremes-table .extreme-label {
+    width: 64px;
+  }
+
   .sailing-detail {
     font-size: 12px;
     white-space: normal;
@@ -582,7 +632,243 @@ div.message p {
     font-size: 14px;
   }
 
+  .summary-stats { grid-template-columns: repeat(2, 1fr); }
+  .summary-stats div { padding: 10px 12px; }
+  .summary-stats dd { font-size: 19px; }
+  .summary-stats div + div { border-left: none; }
+  .summary-stats div:nth-child(even) { border-left: 1px solid var(--water); }
+  .summary-stats div:nth-child(n+3) { border-top: 1px solid var(--water); }
+
   .capacity-meter {
     display: none;
   }
+}
+
+/* History view */
+.view-toggle {
+  display: inline-flex;
+  align-self: flex-start;
+  border: 1px solid var(--shoal);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.view-toggle button {
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--channel);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.view-toggle button[aria-pressed='true'] {
+  color: var(--paper);
+  background: var(--channel);
+}
+
+.status-cancelled {
+  font-weight: 600;
+  color: var(--buoy-red);
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  padding: 12px;
+}
+
+.calendar-head {
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--muted);
+}
+
+.calendar-day {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 56px;
+  padding: 4px 6px;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  color: var(--ink);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.calendar-day.is-empty {
+  color: var(--muted);
+  background: none;
+  cursor: default;
+  opacity: 0.6;
+}
+
+.calendar-day[aria-pressed='true'] {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.calendar-num {
+  font-weight: 600;
+}
+
+.calendar-stat {
+  font-variant-numeric: tabular-nums;
+}
+
+.heat-0 {
+  background: var(--water);
+}
+
+.heat-1 {
+  background: var(--shoal);
+}
+
+.heat-2 {
+  background: color-mix(in srgb, var(--channel) 45%, var(--shoal));
+}
+
+@media (max-width: 560px) {
+  .calendar {
+    gap: 2px;
+    padding: 8px;
+  }
+
+  .calendar-day {
+    min-height: 48px;
+    padding: 3px 4px;
+    font-size: 11px;
+  }
+
+}
+
+/* Summary range picker */
+.range-wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.range-icon {
+  width: 14px;
+  height: 14px;
+  margin-left: 6px;
+  vertical-align: -2px;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.range-picker {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 10;
+  display: block;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 12px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--shoal);
+  border-radius: 16px;
+  box-shadow: 0 12px 32px -18px rgb(15 43 58 / 0.35);
+}
+
+.range-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.range-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.range-day {
+  height: 36px;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.range-day:disabled {
+  color: var(--muted);
+  opacity: 0.4;
+  cursor: default;
+}
+
+.range-day.in-range {
+  background: color-mix(in srgb, var(--channel) 16%, var(--paper));
+}
+
+.range-day.is-edge {
+  font-weight: 600;
+  color: var(--paper);
+  background: var(--channel);
+}
+
+.range-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.range-hint {
+  color: var(--ink-soft);
+}
+
+@media (max-width: 560px) {
+  .range-picker {
+    left: 0;
+    right: 0;
+    width: auto;
+  }
+}
+
+.scroll-list {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.scroll-list thead th {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  z-index: 1;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
