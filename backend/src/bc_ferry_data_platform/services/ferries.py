@@ -174,3 +174,19 @@ def fetch_storage_ferries(
 
     routes = session.scalars(statement).all()
     return [RouteSchema.model_validate(route) for route in routes]
+
+
+def fetch_history(session: Session, route_code: str) -> list[SailingSchema]:
+    """Return a route's sailings on service days before today in BC, oldest first."""
+    # shortcut: returns all past sailings for the route (~4k rows/year);
+    # add start/end params if payloads grow.
+    today = datetime.now(BC_TIMEZONE).date()
+    rows = session.scalars(
+        select(SailingModel)
+        .where(
+            SailingModel.routeCode == normalize_route_code(route_code),
+            SailingModel.serviceDate < today,
+        )
+        .order_by(SailingModel.serviceDate, SailingModel.scheduledTime)
+    ).all()
+    return [SailingSchema.model_validate(row) for row in rows]

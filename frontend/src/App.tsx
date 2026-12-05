@@ -1,22 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import './App.css'
-
-type Sailing = {
-  serviceDate: string
-  scheduledTime: string | null
-  actualDepartureTime: string | null
-  actualArrivalTime: string | null
-  capacityKnown: boolean
-  carCapacityKnown: boolean
-  oversizeCapacityKnown: boolean
-  fill: number
-  carFill: number
-  oversizeFill: number
-  vesselName: string
-  status: string
-  observedAt: string | null
-  APICapturedAt: string | null
-}
+import { apiBaseUrl } from './api'
+import History from './History'
+import { SailingRow, formatServiceDate, timeZone, type Sailing } from './SailingRow'
 
 type FerryRoute = {
   routeCode: string
@@ -25,11 +11,6 @@ type FerryRoute = {
   sailingDuration: string
   sailings: Sailing[]
 }
-
-const timeZone = 'America/Vancouver'
-const apiBaseUrl = import.meta.env.DEV
-  ? '/api'
-  : 'https://bc-ferry-data-platform.onrender.com'
 
 const terminalNames: Record<string, string> = {
   TSA: 'Tsawwassen (Vancouver)',
@@ -47,6 +28,17 @@ function terminalName(code: string): string {
   return terminalNames[code] ?? code
 }
 
+// Pinned terminals always sort first, in this order; the rest sort by name.
+const pinnedTerminals = ['TSA', 'SWB']
+
+function compareTerminals(a: string, b: string): number {
+  const rank = (code: string) => {
+    const index = pinnedTerminals.indexOf(code)
+    return index === -1 ? pinnedTerminals.length : index
+  }
+  return rank(a) - rank(b) || terminalName(a).localeCompare(terminalName(b))
+}
+
 function shortTerminalName(code: string): string {
   return terminalName(code).split(' (')[0]
 }
@@ -62,36 +54,6 @@ function getTodayInBCTime(): string {
   return `${part('year')}-${part('month')}-${part('day')}`
 }
 
-function formatServiceDate(serviceDate: string): string {
-  // serviceDate is a plain calendar date, so format it in UTC to avoid shifting the day.
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'UTC',
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  }).format(new Date(serviceDate))
-}
-
-function formatTime(value: string | null): string {
-  if (!value) return '—'
-  // en-US gives the compact "7:05 AM" rather than en-CA's "7:05 a.m."
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-    .format(new Date(value))
-    .replace(/\s/, ' ') // keep "7:05 AM" on one line
-}
-
-// sailingDuration comes from the backend as '1h 35m', '40m', '2h' or ''
-function addDuration(start: string | null, duration: string): string | null {
-  const minutes =
-    Number(duration.match(/(\d+)h/)?.[1] ?? 0) * 60 + Number(duration.match(/(\d+)m/)?.[1] ?? 0)
-  if (!start || !minutes) return null
-  return new Date(new Date(start).getTime() + minutes * 60_000).toISOString()
-}
-
 function App() {
   const [routes, setRoutes] = useState<FerryRoute[]>([])
   const [loading, setLoading] = useState(true)
@@ -101,6 +63,7 @@ function App() {
   const [destination, setDestination] = useState('')
   const [reloadCount, setReloadCount] = useState(0)
   const [day, setDay] = useState('')
+  const [view, setView] = useState<'sailings' | 'calendar' | 'summary'>('sailings')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -144,9 +107,7 @@ function App() {
 
   const origins = useMemo(
     () =>
-      [...new Set(routes.map((route) => route.fromTerminalCode))].sort((a, b) =>
-        terminalName(a).localeCompare(terminalName(b)),
-      ),
+      [...new Set(routes.map((route) => route.fromTerminalCode))].sort(compareTerminals),
     [routes],
   )
 
@@ -155,7 +116,7 @@ function App() {
       routes
         .filter((route) => route.fromTerminalCode === origin)
         .map((route) => route.toTerminalCode)
-        .sort((a, b) => terminalName(a).localeCompare(terminalName(b))),
+        .sort(compareTerminals),
     [routes, origin],
   )
 
@@ -293,7 +254,18 @@ function App() {
               </span>
               <span>{shortTerminalName(destination)}</span>
             </p>
-            {sailings.length > 0 ? (
+            <div className="view-toggle" role="group" aria-label="View">
+              {(['sailings', 'calendar', 'summary'] as const).map((name) => (
+                <button key={name} type="button" aria-pressed={view === name}
+                  onClick={() => setView(name)}>
+                  {name[0].toUpperCase() + name.slice(1)}
+                </button>
+              ))}
+            </div>
+            {view !== 'sailings' ? (
+              <History routeCode={selectedRoute.routeCode} view={view}
+                sailingDuration={selectedRoute.sailingDuration} />
+            ) : sailings.length > 0 ? (
               <>
                 <p className="sailings-header">
                   <button className="text-button day-button" type="button" aria-label="Previous day"
@@ -309,7 +281,7 @@ function App() {
                         <th scope="col">Departure</th>
                         <th scope="col">Arrival</th>
                         <th scope="col">Ferry</th>
-                        <th scope="col" className="col-space">Full</th>
+                        <th scope="col" className="col-space">Car fill</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -348,59 +320,6 @@ function App() {
         )}
       </main>
     </div>
-  )
-}
-
-function SailingRow({ sailing, sailingDuration }: { sailing: Sailing; sailingDuration: string }) {
-  const cancelled = sailing.status === 'cancelled'
-  const fill = cancelled ? 0 : Math.min(Math.max(sailing.fill, 0), 100)
-  // shortcut: upstream sends fill 0 when capacity was never reported, so a true 0% fill
-  // reads as unknown; add a backend "fill captured" flag if that matters.
-  const hasFill = cancelled || sailing.capacityKnown || fill > 0
-  const full = hasFill && fill >= 100
-  const level = full ? 'full' : fill >= 80 ? 'busy' : 'open'
-  const departure = sailing.actualDepartureTime ?? sailing.scheduledTime
-  const eta =
-    sailing.actualArrivalTime || cancelled
-      ? null
-      : addDuration(departure, sailingDuration)
-  // upstream never marks some routes (e.g. Swartz Bay departures) arrived, so a passed ETA counts
-  const arrived =
-    sailing.status === 'arrived' ||
-    (sailing.status === 'departed' && eta !== null && new Date(eta).getTime() < Date.now())
-  const rowClass = ['sailing-row', full && 'is-full', arrived && 'is-arrived', cancelled && 'is-cancelled']
-    .filter(Boolean)
-    .join(' ')
-
-  return (
-    <tr className={rowClass}>
-      <td>
-        <span className="sailing-time">{formatTime(departure)}</span>
-        {departure !== sailing.scheduledTime && (
-          <span className="sailing-detail">Scheduled {formatTime(sailing.scheduledTime)}</span>
-        )}
-        {cancelled && <span className="sailing-detail sailing-cancelled">Cancelled</span>}
-      </td>
-      <td className="sailing-arrival">
-        {eta && <span className="sailing-detail">ETA</span>}
-        {formatTime(sailing.actualArrivalTime ?? eta)}
-      </td>
-      <td className="sailing-vessel">{sailing.vesselName}</td>
-      <td>
-        {hasFill ? (
-          <span className="sailing-capacity">
-            <span className="capacity-label">{`${fill}%`}</span>
-            <span className="capacity-meter">
-              <span className={`capacity-${level}`} style={{ width: `${fill}%` }} />
-            </span>
-          </span>
-        ) : (
-          <span className="sailing-capacity">
-            <span className="capacity-label">Unavailable</span>
-          </span>
-        )}
-      </td>
-    </tr>
   )
 }
 

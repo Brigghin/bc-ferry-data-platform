@@ -8,8 +8,13 @@ from sqlalchemy.orm import Session
 
 from ..config.settings import settings
 from ..database.dependencies import get_session
+from ..schemas.ferries import Sailing as SailingSchema
 from ..schemas.ferries import Route as RouteSchema
-from ..services.ferries import fetch_storage_ferries, upload_ferries
+from ..services.ferries import (
+    fetch_history,
+    fetch_storage_ferries,
+    upload_ferries,
+)
 
 router = APIRouter(prefix="/ferries")
 
@@ -21,6 +26,15 @@ def list_ferries(
 ) -> list[RouteSchema]:
     """Return ferry routes and their scheduled sailings."""
     return fetch_storage_ferries(session, route_code)
+
+
+@router.get("/history", response_model=list[SailingSchema])
+def ferry_history(
+    session: Annotated[Session, Depends(get_session)],
+    route_code: str,
+) -> list[SailingSchema]:
+    """Return a route's past sailings, ordered by service date then scheduled time."""
+    return fetch_history(session, route_code)
 
 
 @router.post("/refresh")

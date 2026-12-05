@@ -1,8 +1,8 @@
 """Define response models for ferry routes and sailing times."""
 
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 
 class Sailing(BaseModel):
@@ -23,6 +23,16 @@ class Sailing(BaseModel):
     status: str
     observedAt: datetime | None = None
     APICapturedAt: datetime | None = None
+
+    @field_validator(
+        "scheduledTime", "actualDepartureTime", "actualArrivalTime", "observedAt", "APICapturedAt"
+    )
+    @classmethod
+    def _naive_is_utc(cls, value: datetime | None) -> datetime | None:
+        """SQLite returns naive datetimes; treat them as UTC so they serialize with an offset."""
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
 
 
 class Route(BaseModel):

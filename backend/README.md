@@ -91,6 +91,10 @@ Example response:
 ]
 ```
 
+### `GET /ferries/history`
+
+Returns every stored sailing (same shape as the `sailings` in `GET /ferries/`) for the required `route_code` query parameter with a service date strictly before today in BC time, ordered by `serviceDate` then `scheduledTime`; hyphens and letter case are normalized, and an unknown route returns `[]`. Datetimes always carry a UTC offset. Aggregation (fill, sell-outs, cancellations) is done by the client.
+
 ### `POST /ferries/refresh`
 
 Fetches the current capacity feed from the upstream API, stores route/sailing data, and returns the number of routes processed. A refresh updates the existing record for the same route, service date, and scheduled time, or inserts a new sailing. A sailing without a scheduled time is skipped and logged. Requests must send an `X-Refresh-Token` header matching the backend's `REFRESH_TOKEN` environment variable; if `REFRESH_TOKEN` is unset, every refresh is rejected with 401. Previously known actual times are retained if absent in a later feed; fill values are retained when their corresponding capacity-known flag is false.
