@@ -73,7 +73,7 @@ wheels = [
 
 [[package]]
 name = "bc-ferry-data-platform"
-version = "2.6.1"
+version = "2.7.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
