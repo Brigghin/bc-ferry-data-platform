@@ -90,7 +90,7 @@ function SummaryRows({ groups }: { groups: Group[] }) {
   }))
   const best = Math.max(...rows.map((r) => r.avg ?? -1))
   return (
-    <div className="sailing-list scroll-list" tabIndex={0} role="region" aria-label="Departure times">
+    <div className="sailing-list">
       <table className="sailing-table">
         <thead>
           <tr>

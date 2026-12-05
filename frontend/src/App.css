@@ -847,18 +847,6 @@ div.message p {
   }
 }
 
-.scroll-list {
-  max-height: 360px;
-  overflow-y: auto;
-}
-
-.scroll-list thead th {
-  position: sticky;
-  top: 0;
-  background: var(--paper);
-  z-index: 1;
-}
-
 .sr-only {
   position: absolute;
   width: 1px;

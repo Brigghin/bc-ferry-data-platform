@@ -24,7 +24,7 @@ The React app shows BC Ferries sailings from the data platform API.
   a pop-up calendar (click a start day, then an end day; inclusive; defaults to
   the last 30 days of history). It shows a four-stat card (sailings, sold out,
   cancelled, average car fill), a "Busiest and quietest" table with day, time,
-  and day-and-time rows (by average car fill, 2+ sailings), and a scrolling
+  and day-and-time rows (by average car fill, 2+ sailings), and a full-length
   "By departure time" table.
 - If loading takes more than 3 seconds, it shows a "Waking up the server" hint
   (the hosted backend cold-starts when idle).
