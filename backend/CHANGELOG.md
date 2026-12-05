@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.1](https://github.com/Brigghin/bc-ferry-data-platform/compare/v2.6.0...v2.6.1) (2026-12-05)
+
+
+### Features
+
+* sailing history ([#159](https://github.com/Brigghin/bc-ferry-data-platform/issues/159)) ([cf3812a](https://github.com/Brigghin/bc-ferry-data-platform/commit/cf3812a90cf7054c0111bcc17dc474c37cc1b4aa))
+
 ## [2.6.0](https://github.com/Brigghin/bc-ferry-data-platform/compare/v2.5.0...v2.6.0) (2026-11-26)
 
 
