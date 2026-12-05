@@ -67,7 +67,7 @@ export function SailingRow({ sailing, sailingDuration, past }: { sailing: Sailin
   const arrived =
     !past && (sailing.status === 'arrived' ||
     (sailing.status === 'departed' && eta !== null && new Date(eta).getTime() < Date.now()))
-  const rowClass = ['sailing-row', full && 'is-full', arrived && 'is-arrived', cancelled && 'is-cancelled', past && 'is-past']
+  const rowClass = ['sailing-row', full && !past && 'is-full', arrived && 'is-arrived', cancelled && 'is-cancelled', past && 'is-past']
     .filter(Boolean)
     .join(' ')
 

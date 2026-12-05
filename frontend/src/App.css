@@ -517,11 +517,6 @@ button:focus-visible,
   background: var(--channel);
 }
 
-.is-past.is-full .capacity-label {
-  font-weight: 400;
-  color: var(--ink-soft);
-}
-
 .is-cancelled .sailing-time {
   text-decoration: line-through;
 }
